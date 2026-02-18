@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MENU THẬP CẨM ADR&PC | vinhmodlag.store</title>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    
+    <style>
+        :root { --primary: #00f2ff; --accent: #ff0055; --bg: #0d1117; --card: #161b22; --text: #c9d1d9; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+        
+        /* AUTH MODAL */
+        #auth-screen { position: fixed; inset: 0; background: var(--bg); display: flex; justify-content: center; align-items: center; z-index: 10000; padding: 20px; }
+        .auth-box { background: var(--card); padding: 30px; border-radius: 15px; width: 100%; max-width: 400px; border: 1px solid #30363d; box-shadow: 0 0 20px rgba(0,242,255,0.1); }
+        .tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid #30363d; }
+        .tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; color: #8b949e; transition: 0.3s; }
+        .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); font-weight: bold; }
+        
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: white; box-sizing: border-box; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; margin-top: 10px; }
+        .btn-main { background: var(--primary); color: #000; }
+        .btn-google { background: white; color: #000; display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+        /* HEADER */
+        header { background: var(--card); padding: 15px 5%; border-bottom: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; position: sticky; top:0; z-index: 100; }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .balance { background: #238636; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 14px; }
+
+        .container { max-width: 1100px; margin: auto; padding: 20px; }
+        
+        /* CARDS */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+        .card { background: var(--card); padding: 25px; border-radius: 12px; border: 1px solid #30363d; position: relative; }
+        .card h3 { margin-top: 0; color: var(--primary); }
+        .stock-tag { position: absolute; top: 15px; right: 15px; font-size: 12px; color: #8b949e; background: #0d1117; padding: 3px 8px; border-radius: 5px; }
+        
+        .time-select { display: flex; gap: 5px; margin: 15px 0; }
+        .t-btn { flex: 1; padding: 8px; font-size: 11px; background: #0d1117; color: white; border: 1px solid #30363d; border-radius: 5px; cursor: pointer; }
+        .t-btn.active { background: var(--primary); color: black; font-weight: bold; }
+
+        /* ADMIN PANEL */
+        #admin-panel { display: none; background: #1c1313; border: 2px dashed var(--accent); padding: 20px; border-radius: 12px; margin-bottom: 30px; }
+        .admin-item { border-bottom: 1px solid #333; padding: 10px 0; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-screen">
+        <div class="auth-box">
+            <h2 style="text-align: center; color: var(--primary);">VinhModLag.store</h2>
+            <div class="tabs">
+                <div class="tab active" id="t-login" onclick="switchTab('login')">Đăng Nhập</div>
+                <div class="tab" id="t-reg" onclick="switchTab('reg')">Đăng Ký</div>
+            </div>
+            <div id="auth-form">
+                <input type="email" id="email" placeholder="Email của bạn">
+                <input type="password" id="pass" placeholder="Mật khẩu">
+                <button class="btn btn-main" onclick="handleAuth()">XÁC NHẬN</button>
+            </div>
+            <div style="text-align: center; margin: 15px 0; font-size: 12px; color: #484f58;">HOẶC</div>
+            <button class="btn btn-google" onclick="loginWithGoogle()">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18"> Đăng nhập bằng Google
+            </button>
+        </div>
+    </div>
+
+    <div id="main-app" style="display: none;">
+        <header>
+            <h3 style="margin:0;">MENU THẬP CẨM ADR&PC</h3>
+            <div class="user-info">
+                <div class="balance">💰 <span id="u-bal">0</span>đ</div>
+                <button onclick="logout()" style="background:none; border:none; color:var(--accent); cursor:pointer; font-weight:bold;">THOÁT</button>
+            </div>
+        </header>
+
+        <div class="container">
+            <div id="admin-panel">
+                <h3 style="color: var(--accent); margin-top:0;">🛠 QUẢN TRỊ VIÊN (HOÀNG VINH)</h3>
+                <div id="admin-editor"></div>
+            </div>
+
+            <div class="card" style="margin-bottom: 30px; width: 100%; box-sizing: border-box;">
+                <h3 style="color: #238636;">💳 NẠP THẺ CÀO TỰ ĐỘNG</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+                    <select id="card-type"><option value="VIETTEL">Viettel</option><option value="ZING">Zing</option><option value="MOBIFONE">Mobifone</option></select>
+                    <select id="card-val"><option value="10000">10.000đ</option><option value="50000">50.000đ</option><option value="100000">100.000đ</option></select>
+                    <input type="text" id="card-seri" placeholder="Số Seri">
+                    <input type="text" id="card-pin" placeholder="Mã thẻ (PIN)">
+                </div>
+                <button class="btn btn-main" onclick="topup()">NẠP THẺ</button>
+            </div>
+
+            <div class="grid" id="product-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        // CẤU HÌNH FIREBASE - VUI LÒNG THAY BẰNG CẤU HÌNH CỦA BẠN
+        const firebaseConfig = {
+            apiKey: "AIzaSy...",
+            authDomain: "vinhmodlag.firebaseapp.com",
+            databaseURL: "https://vinhmodlag.firebaseio.com",
+            projectId: "vinhmodlag",
+            appId: "1:xxx:web:xxx"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        let tab = 'login';
+        let isAdmin = false;
+        let uID = "";
+
+        const products = [
+            { id: 'ff_acc', name: 'ACC CLONE LV 5 FREEFIRE', hasTime: false },
+            { id: 'br_mod', name: 'MENU BR MOD AD&PC', hasTime: true },
+            { id: 'fake_lag', name: 'FAKE LAG ADR', hasTime: true }
+        ];
+
+        function switchTab(t) {
+            tab = t;
+            document.getElementById('t-login').classList.toggle('active', t==='login');
+            document.getElementById('t-reg').classList.toggle('active', t==='reg');
+        }
+
+        // --- HỆ THỐNG ĐĂNG NHẬP ---
+        function handleAuth() {
+            const email = document.getElementById('email').value;
+            const pass = document.getElementById('pass').value;
+
+            if(email === "admin@hoangvinh.store" && pass === "HoangVinh0308") {
+                isAdmin = true; uID = "admin_master";
+                startShop("Admin Hoàng Vinh");
+                return;
+            }
+
+            if(tab === 'reg') {
+                auth.createUserWithEmailAndPassword(email, pass)
+                    .then(() => alert("Đăng ký thành công!"))
+                    .catch(e => alert("Lỗi: " + e.message));
+            } else {
+                auth.signInWithEmailAndPassword(email, pass).catch(e => alert("Sai tài khoản/mật khẩu!"));
+            }
+        }
+
+        function loginWithGoogle() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            // Google sẽ tự hiện bảng chọn tài khoản
+            auth.signInWithPopup(provider).catch(e => alert("Lỗi đăng nhập Google"));
+        }
+
+        auth.onAuthStateChanged(user => {
+            if(user) {
+                isAdmin = (user.email === "admin@hoangvinh.store");
+                uID = user.uid;
+                startShop(user.email);
+            }
+        });
+
+        function logout() { auth.signOut().then(() => location.reload()); }
+
+        // --- KHỞI CHẠY SHOP ---
+        function startShop(name) {
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            if(isAdmin) document.getElementById('admin-panel').style.display = 'block';
+
+            db.ref('users/' + uID + '/balance').on('value', s => {
+                document.getElementById('u-bal').innerText = (s.val() || 0).toLocaleString();
+            });
+            renderStore();
+        }
+
+        function renderStore() {
+            const grid = document.getElementById('product-grid');
+            const editor = document.getElementById('admin-editor');
+            grid.innerHTML = ""; editor.innerHTML = "";
+
+            products.forEach(p => {
+                // UI Khách
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="stock-tag">Còn lại: <span id="s-${p.id}">0</span></div>
+                    <h3>${p.name}</h3>
+                    ${p.hasTime ? `
+                        <div class="time-select">
+                            <button class="t-btn active" onclick="setT('${p.id}', 1, this)">1 Ngày</button>
+                            <button class="t-btn" onclick="setT('${p.id}', 7, this)">7 Ngày</button>
+                            <button class="t-btn" onclick="setT('${p.id}', 30, this)">30 Ngày</button>
+                        </div>
+                    ` : '<p style="font-size:12px; color:#8b949e">Mua vĩnh viễn</p>'}
+                    <div id="p-${p.id}" style="font-size:24px; color:var(--primary); font-weight:bold; margin-bottom:15px;">0đ</div>
+                    <button class="btn btn-main" onclick="buy('${p.id}')">MUA NGAY</button>
+                `;
+                grid.appendChild(card);
+
+                // UI Admin
+                if(isAdmin) {
+                    const row = document.createElement('div');
+                    row.className = 'admin-item';
+                    row.innerHTML = `
+                        <b>${p.name}</b><br>
+                        Kho: <input id="ad-s-${p.id}" style="width:60px">
+                        ${p.hasTime ? `1d: <input id="ad-1-${p.id}" style="width:60px"> 7d: <input id="ad-7-${p.id}" style="width:60px"> 30d: <input id="ad-30-${p.id}" style="width:60px">` 
+                        : `Giá: <input id="ad-f-${p.id}" style="width:100px">`}
+                        <button onclick="save('${p.id}', ${p.hasTime})">Lưu</button>
+                    `;
+                    editor.appendChild(row);
+                }
+
+                // Đồng bộ dữ liệu
+                db.ref('products/' + p.id).on('value', s => {
+                    const data = s.val() || {p1:0, p7:0, p30:0, f:0, stock:0};
+                    window['sel_'+p.id] = 1;
+                    updatePriceUI(p.id, data, p.hasTime);
+                    document.getElementById('s-'+p.id).innerText = data.stock;
+                    if(isAdmin) {
+                        document.getElementById('ad-s-'+p.id).value = data.stock;
+                        if(p.hasTime) {
+                            document.getElementById('ad-1-'+p.id).value = data.p1;
+                            document.getElementById('ad-7-'+p.id).value = data.p7;
+                            document.getElementById('ad-30-'+p.id).value = data.p30;
+                        } else document.getElementById('ad-f-'+p.id).value = data.f;
+                    }
+                });
+            });
+        }
+
+        function setT(id, d, btn) {
+            btn.parentElement.querySelectorAll('.t-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            window['sel_'+id] = d;
+            db.ref('products/' + id).once('value', s => updatePriceUI(id, s.val(), true));
+        }
+
+        function updatePriceUI(id, data, hasTime) {
+            const price = hasTime ? data['p'+window['sel_'+id]] : data.f;
+            document.getElementById('p-'+id).innerText = parseInt(price).toLocaleString() + "đ";
+        }
+
+        function save(id, hasTime) {
+            const stock = document.getElementById('ad-s-'+id).value;
+            const data = hasTime ? {
+                stock: stock,
+                p1: document.getElementById('ad-1-'+id).value,
+                p7: document.getElementById('ad-7-'+id).value,
+                p30: document.getElementById('ad-30-'+id).value
+            } : { stock: stock, f: document.getElementById('ad-f-'+id).value };
+            db.ref('products/' + id).update(data).then(() => alert("Đã cập nhật!"));
+        }
+
+        function topup() {
+            const pin = document.getElementById('card-pin').value;
+            const val = parseInt(document.getElementById('card-val').value);
+            if(!pin) return alert("Chưa nhập mã pin!");
+            db.ref('used_pins/' + pin).once('value', s => {
+                if(s.exists()) return alert("Thẻ này đã nạp rồi!");
+                db.ref('used_pins/' + pin).set(true);
+                db.ref('users/' + uID + '/balance').once('value', v => {
+                    db.ref('users/' + uID + '/balance').set((v.val() || 0) + val);
+                    alert("Nạp thành công " + val.toLocaleString() + "đ");
+                });
+            });
+        }
+
+        function buy(id) {
+            if(isAdmin) return alert("Admin không cần mua!");
+            db.ref('products/' + id).once('value', s => {
+                const data = s.val();
+                if(parseInt(data.stock) <= 0) return alert("Hết hàng!");
+                const cost = products.find(x=>x.id===id).hasTime ? data['p'+window['sel_'+id]] : data.f;
+                db.ref('users/' + uID + '/balance').once('value', v => {
+                    const bal = v.val() || 0;
+                    if(bal >= parseInt(cost)) {
+                        db.ref('users/' + uID + '/balance').set(bal - parseInt(cost));
+                        db.ref('products/' + id + '/stock').set(parseInt(data.stock) - 1);
+                        alert("Mua thành công! Vui lòng liên hệ Admin nhận hàng.");
+                    } else alert("Bạn không đủ tiền!");
+                });
+            });
+        }
+    </script>
+</body>
+</html>
